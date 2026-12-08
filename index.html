@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Percussion tab grid</title>
+<style>body{margin:0;padding:8px;background:#e4d6b4}</style>
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+#ptg{--paper:#f3e8cd;--ink:#26211b;--thin:rgba(38,33,27,.28);--soft:rgba(38,33,27,.08);--focus:#2b5d8a;
+  max-width:1080px;margin:0 auto;padding:8px;box-sizing:border-box;color:var(--ink);
+  font-family:"Patrick Hand","Segoe Print","Comic Sans MS",cursive,sans-serif;font-size:18px;line-height:1.3}
+#ptg *,#ptg *::before,#ptg *::after{box-sizing:border-box}
+#ptg button,#ptg input{font:inherit;color:inherit;letter-spacing:normal;text-transform:none;box-shadow:none}
+#ptg :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#ptg .row{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;margin-bottom:14px}
+#ptg .lbl{display:block;font-size:16px;margin-bottom:4px}
+#ptg .seg{display:inline-flex;border:3px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--paper)}
+#ptg .seg button{border:0;border-radius:0;background:transparent;padding:6px 14px;cursor:pointer;min-width:44px;min-height:44px;font-size:20px;margin:0}
+#ptg .seg button+button{border-left:3px solid var(--ink)}
+#ptg .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+#ptg .add{display:flex;gap:8px;flex:1 1 280px}
+#ptg .add input{flex:1;min-width:0;border:3px solid var(--ink);border-radius:6px;background:var(--paper);padding:8px 10px;min-height:44px;margin:0}
+#ptg .btn{border:3px solid var(--ink);border-radius:6px;background:var(--paper);padding:8px 16px;cursor:pointer;min-height:44px;font-size:18px;margin:0}
+#ptg .btn:hover{background:var(--soft)}
+#ptg .btn.solid{background:var(--ink);color:var(--paper)}
+#ptg .status{font-size:16px;min-height:1.3em}
+#ptg .linkbox{display:none;width:100%;border:3px solid var(--ink);border-radius:6px;background:var(--paper);padding:8px 10px;margin:0 0 14px;font-size:14px}
+#ptg .sheet{background:var(--paper);border:4px solid var(--ink);border-radius:4px;padding:20px 20px 16px;
+  background-image:linear-gradient(var(--soft) 1px,transparent 1px),linear-gradient(90deg,var(--soft) 1px,transparent 1px);background-size:24px 24px}
+#ptg .head{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;margin-bottom:18px}
+#ptg .title{flex:1 1 300px;min-width:0;font-size:clamp(28px,5vw,44px);border:0;border-bottom:4px solid var(--ink);border-radius:0;background:transparent;padding:2px 0;line-height:1.1;margin:0}
+#ptg .title::placeholder{color:var(--thin)}
+#ptg .meta{display:flex;gap:20px;align-items:baseline}
+#ptg .meta label{display:flex;align-items:baseline;gap:8px}
+#ptg .tempo{width:4.2ch;font-size:26px;border:0;border-bottom:3px solid var(--ink);border-radius:0;background:transparent;text-align:center;padding:0;margin:0;-moz-appearance:textfield}
+#ptg .tempo::-webkit-outer-spin-button,#ptg .tempo::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#ptg .bars{display:grid;grid-template-columns:1fr;gap:22px}
+@media (min-width:900px){#ptg .bars.multi{grid-template-columns:1fr 1fr;gap:26px 30px}}
+#ptg .bar h2{font-size:18px;font-weight:400;margin:0 0 4px;padding:0;color:inherit}
+#ptg .line{display:grid;grid-template-columns:minmax(72px,104px) 1fr;gap:8px;align-items:center;margin-top:6px}
+#ptg .counter{margin-top:0}
+#ptg .name{display:flex;align-items:center;gap:2px;min-width:0;min-height:44px}
+#ptg .name input{flex:1;min-width:0;width:100%;border:0;border-bottom:2px solid var(--thin);border-radius:0;background:transparent;padding:2px 0;font-size:18px;margin:0}
+#ptg .name span.t{overflow-wrap:anywhere;line-height:1.1;font-size:18px}
+#ptg .x{border:0;background:transparent;cursor:pointer;font-size:22px;line-height:1;padding:0 4px;min-width:28px;min-height:44px;opacity:.55;margin:0}
+#ptg .x:hover{opacity:1}
+#ptg .cells{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr));border:4px solid var(--ink);border-radius:3px;background:var(--paper)}
+#ptg .cell{position:relative;aspect-ratio:1;border:0;border-radius:0;border-left:2px solid var(--thin);background:transparent;padding:0;margin:0;cursor:pointer;min-width:0}
+#ptg .cell:hover{background:var(--soft)}
+#ptg .cell.b{border-left:4px solid var(--ink)}
+#ptg .cell:first-child{border-left:0}
+#ptg .cell i{position:absolute;inset:20%;pointer-events:none}
+#ptg .c1 i{background:var(--ink);border-radius:50%}
+#ptg .c2 i{border:3px solid var(--ink);border-radius:50%}
+#ptg .c3 i::before,#ptg .c3 i::after{content:"";position:absolute;left:50%;top:-8%;height:116%;width:3px;background:var(--ink);border-radius:2px}
+#ptg .c3 i::before{transform:translateX(-50%) rotate(45deg)}
+#ptg .c3 i::after{transform:translateX(-50%) rotate(-45deg)}
+#ptg .ct{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr));text-align:center;font-size:13px;opacity:.75;padding:0 4px}
+#ptg .ct span{min-width:0}
+#ptg .ct .n{font-size:20px;opacity:1;font-weight:700}
+#ptg .empty{padding:18px 4px;font-size:20px;margin:0}
+#ptg .legend{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:20px;padding-top:12px;border-top:3px solid var(--ink);align-items:center}
+#ptg .legend span{display:inline-flex;align-items:center;gap:8px}
+#ptg .legend .cell{width:26px;height:26px;aspect-ratio:auto;border:0;cursor:default;display:inline-block;flex:none}
+#ptg .legend .cell:hover{background:transparent}
+#ptg .hint{margin:14px 2px 0;font-size:16px;opacity:.8}
+@media (max-width:520px){
+  #ptg{padding:4px}
+  #ptg .sheet{padding:14px 12px 12px}
+  #ptg .line{grid-template-columns:1fr;gap:2px}
+  #ptg .counter .name{display:none}
+  #ptg .cells{border-width:3px}
+  #ptg .cell.b{border-left-width:3px}
+  #ptg .ct{font-size:11px;padding:0 3px}#ptg .ct .n{font-size:16px}
+  #ptg .cell i{inset:16%}
+  #ptg .c2 i{border-width:2px}
+  #ptg .c3 i::before,#ptg .c3 i::after{width:2px}
+}
+</style>
+</head>
+<body>
+<div id="ptg">
+  <div class="row">
+    <div><span class="lbl" id="ptg-l1">Steps per bar</span><div class="seg" role="group" aria-labelledby="ptg-l1" id="seg-steps"></div></div>
+    <div><span class="lbl" id="ptg-l2">Bars</span><div class="seg" role="group" aria-labelledby="ptg-l2" id="seg-bars"></div></div>
+    <div class="add">
+      <input id="newname" list="ptg-suggest" placeholder="Name an instrument" aria-label="Instrument name" maxlength="30">
+      <datalist id="ptg-suggest"><option value="Bass"><option value="Bass bell"><option value="Contra bass"><option value="Hand drums"><option value="Bells"><option value="Shaker"><option value="Cuica"></datalist>
+      <button type="button" class="btn solid" id="addbtn">Add instrument</button>
+    </div>
+    <button type="button" class="btn" id="clearbtn">Clear all steps</button>
+  </div>
+
+  <div class="row">
+    <button type="button" class="btn solid" id="imgbtn">Save image</button>
+    <button type="button" class="btn" id="linkbtn">Copy link</button>
+    <button type="button" class="btn" id="savebtn">Save file</button>
+    <button type="button" class="btn" id="loadbtn">Load file</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <span class="status" id="status" role="status"></span>
+  </div>
+  <input class="linkbox" id="linkbox" readonly aria-label="Link to this tune">
+
+  <div class="sheet">
+    <div class="head">
+      <input class="title" id="title" placeholder="Tune title" aria-label="Tune title" maxlength="60">
+      <div class="meta">
+        <label>Tempo <input class="tempo" id="tempo" type="number" min="30" max="300" inputmode="numeric" aria-label="Tempo in beats per minute"> bpm</label>
+        <span id="beatlabel"></span>
+      </div>
+    </div>
+    <div class="bars" id="bars"></div>
+    <div class="legend" aria-label="Key">
+      <span><span class="cell c1"><i></i></span>high</span>
+      <span><span class="cell c2"><i></i></span>low</span>
+      <span><span class="cell c3"><i></i></span>dry</span>
+    </div>
+  </div>
+  <p class="hint">Tap a step to cycle: empty, high, low, dry. Save image makes a clean picture of the sheet to share.</p>
+</div>
+
+<script>
+(function(){
+  var root = document.getElementById('ptg');
+  var MAXBARS = 4, KEY = 'perc-tab-grid-v1', SUB = ['', 'e', '&', 'a'];
+  var FONT = '"Patrick Hand","Segoe Print","Comic Sans MS",sans-serif';
+  function blank(){ var a=[]; for(var b=0;b<MAXBARS;b++){ a.push(new Array(16).fill(0)); } return a; }
+  var state = { title:'', tempo:100, sub:4, bars:1, rows:[ {name:'Bass', cells:blank()}, {name:'Hand drums', cells:blank()}, {name:'Shaker', cells:blank()} ] };
+
+  function $(id){ return root.querySelector('#'+id); }
+  function steps(){ return state.sub * 4; }
+  function say(m){ $('status').textContent = m; }
+
+  /* ---- compact form for links and files ---- */
+  function pack(st){
+    return { t:st.title, b:st.tempo, s:st.sub, n:st.bars, r: st.rows.map(function(r){
+      var d=''; for (var b=0;b<st.bars;b++) for (var s=0;s<st.sub*4;s++) d += r.cells[b][s];
+      return [r.name, d]; }) };
+  }
+  function unpack(o){
+    if (!o || typeof o !== 'object' || (o.s !== 3 && o.s !== 4) || !(o.n >= 1 && o.n <= MAXBARS) || !Array.isArray(o.r) || o.r.length > 20) return null;
+    var st = { title:String(o.t||'').slice(0,60), tempo:Math.min(300,Math.max(30,parseInt(o.b,10)||100)), sub:o.s, bars:o.n, rows:[] };
+    var per = o.s*4;
+    for (var i=0;i<o.r.length;i++){
+      var r = o.r[i]; if (!Array.isArray(r)) return null;
+      var cells = blank(), d = String(r[1]||'');
+      for (var b=0;b<o.n;b++) for (var s=0;s<per;s++){ var v = parseInt(d.charAt(b*per+s),10); cells[b][s] = (v>=0 && v<=3) ? v : 0; }
+      st.rows.push({ name:String(r[0]||'').slice(0,30), cells:cells });
+    }
+    return st;
+  }
+  function enc(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+  function dec(str){ str = str.replace(/-/g,'+').replace(/_/g,'/'); while (str.length % 4) str += '='; return decodeURIComponent(escape(atob(str))); }
+  function fromHash(){
+    var m = /^#t=(.+)$/.exec(location.hash); if (!m) return null;
+    try { return unpack(JSON.parse(dec(m[1]))); } catch(e) { return null; }
+  }
+
+  /* ---- load / save in the browser ---- */
+  var linked = fromHash();
+  if (linked) { state = linked; }
+  else {
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (saved && saved.rows && saved.rows.every(function(r){ return r.cells && r.cells.length === MAXBARS; })) { state = saved; if (!state.sub) state.sub = (state.beats === 3) ? 3 : 4; }
+    } catch(e) {}
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+
+  function seg(el, values, current, onPick, labelFn){
+    el.innerHTML = '';
+    values.forEach(function(v){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = v;
+      b.setAttribute('aria-pressed', String(v === current)); b.setAttribute('aria-label', labelFn(v));
+      b.onclick = function(){ onPick(v); }; el.appendChild(b);
+    });
+  }
+  function renderSetup(){
+    seg($('seg-steps'), [12,16], state.sub*4, function(v){ state.sub = v/4; save(); render(); }, function(v){ return v + ' steps, 4 beats of ' + v/4; });
+    seg($('seg-bars'), [1,2,3,4], state.bars, function(v){ state.bars = v; save(); render(); }, function(v){ return v + (v===1?' bar':' bars'); });
+    $('beatlabel').textContent = steps() + ' steps, 4 beats of ' + state.sub;
+  }
+  function counter(){
+    var d = document.createElement('div'); d.className = 'line counter';
+    d.appendChild(document.createElement('span'));
+    var c = document.createElement('div'); c.className = 'ct'; c.style.setProperty('--steps', steps());
+    for (var s=0; s<steps(); s++){
+      var sp = document.createElement('span'), g = state.sub;
+      if (s % g === 0){ sp.className = 'n'; sp.textContent = (s/g)+1; } else { sp.textContent = g === 3 ? String(s % g + 1) : SUB[s % g]; }
+      c.appendChild(sp);
+    }
+    d.appendChild(c); return d;
+  }
+  function renderBars(){
+    var wrap = $('bars'); wrap.innerHTML = '';
+    wrap.className = 'bars' + (state.bars > 1 ? ' multi' : '');
+    if (!state.rows.length){
+      var e = document.createElement('p'); e.className = 'empty';
+      e.textContent = 'No instruments yet. Name one above and choose Add instrument.';
+      wrap.appendChild(e); return;
+    }
+    for (var b=0; b<state.bars; b++){
+      var bar = document.createElement('section'); bar.className = 'bar';
+      if (state.bars > 1){ var h = document.createElement('h2'); h.textContent = 'Bar ' + (b+1); bar.appendChild(h); }
+      bar.appendChild(counter());
+      state.rows.forEach(function(row, ri){ bar.appendChild(rowEl(row, ri, b)); });
+      wrap.appendChild(bar);
+    }
+  }
+  function rowEl(row, ri, b){
+    var line = document.createElement('div'); line.className = 'line';
+    var nm = document.createElement('div'); nm.className = 'name';
+    if (b === 0){
+      var inp = document.createElement('input'); inp.value = row.name; inp.setAttribute('aria-label', 'Instrument name'); inp.maxLength = 30;
+      inp.oninput = function(){ row.name = inp.value; save();
+        root.querySelectorAll('[data-row="'+ri+'"]').forEach(function(t){ t.textContent = row.name; }); };
+      var x = document.createElement('button'); x.type='button'; x.className='x'; x.textContent='\u00d7';
+      x.setAttribute('aria-label', 'Remove ' + (row.name || 'instrument'));
+      x.onclick = function(){ state.rows.splice(ri,1); save(); render(); };
+      nm.appendChild(inp); nm.appendChild(x);
+    } else {
+      var t = document.createElement('span'); t.className = 't'; t.setAttribute('data-row', ri); t.textContent = row.name; nm.appendChild(t);
+    }
+    line.appendChild(nm);
+    var cells = document.createElement('div'); cells.className = 'cells'; cells.style.setProperty('--steps', steps());
+    for (var s=0; s<steps(); s++) cells.appendChild(cellEl(row, b, s));
+    line.appendChild(cells); return line;
+  }
+  function cellEl(row, b, s){
+    var c = document.createElement('button'); c.type = 'button';
+    var names = ['empty','high','low','dry'];
+    function paint(){
+      var v = row.cells[b][s];
+      c.className = 'cell' + (s % state.sub === 0 ? ' b' : '') + (v ? ' c' + v : '');
+      c.innerHTML = v ? '<i></i>' : '';
+      c.setAttribute('aria-label', (row.name || 'Instrument') + ', bar ' + (b+1) + ', beat ' + (Math.floor(s/state.sub)+1) + ', step ' + (s%state.sub+1) + ': ' + names[v]);
+    }
+    c.onclick = function(){ row.cells[b][s] = (row.cells[b][s] + 1) % 4; save(); paint(); };
+    paint(); return c;
+  }
+  function render(){ renderSetup(); renderBars(); }
+  function apply(st){ state = st; $('title').value = state.title; $('tempo').value = state.tempo; render(); }
+
+  /* ---- downloads ---- */
+  function slug(){ return (state.title || 'tab').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'tab'; }
+  function download(blob, name){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  /* ---- image: drawn straight onto a canvas, no libraries ---- */
+  function drawSheet(){
+    var S = 2, INK = '#26211b', PAPER = '#f3e8cd', THIN = 'rgba(38,33,27,.28)';
+    var n = steps(), g = state.sub, c = Math.floor(512/n), labelW = 140, pad = 36, gap = 44;
+    var cols = state.bars > 1 ? 2 : 1, barW = labelW + n*c, rows = state.rows;
+    var rowH = c + 6, headH = state.bars > 1 ? 30 : 0, ctH = 34;
+    var blockH = headH + ctH + rows.length*rowH, blockRows = Math.ceil(state.bars/cols);
+    var topH = 96, legH = 56;
+    var W = Math.max(720, pad*2 + cols*barW + (cols-1)*gap);
+    var H = pad + topH + blockRows*blockH + (blockRows-1)*gap + legH + pad;
+    var cv = document.createElement('canvas'); cv.width = W*S; cv.height = H*S;
+    var x = cv.getContext('2d'); x.scale(S,S);
+    x.fillStyle = PAPER; x.fillRect(0,0,W,H);
+    x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(3,3,W-6,H-6);
+    x.textBaseline = 'alphabetic'; x.fillStyle = INK;
+    x.font = '46px ' + FONT; x.textAlign = 'left';
+    x.fillText(state.title || 'Untitled tune', pad, pad+40, W - pad*2 - 260);
+    x.font = '24px ' + FONT; x.textAlign = 'right';
+    x.fillText('Tempo ' + state.tempo + ' bpm', W-pad, pad+22);
+    x.fillText(n + ' steps, 4 beats of ' + g, W-pad, pad+50);
+    x.lineWidth = 4; x.beginPath(); x.moveTo(pad, pad+60); x.lineTo(W-pad, pad+60); x.stroke();
+    function mark(v, cx, cy){
+      var r = c*0.3; x.strokeStyle = INK; x.fillStyle = INK; x.lineWidth = 3; x.lineCap = 'round';
+      if (v === 1){ x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.fill(); }
+      else if (v === 2){ x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.stroke(); }
+      else if (v === 3){ x.beginPath(); x.moveTo(cx-r,cy-r); x.lineTo(cx+r,cy+r); x.moveTo(cx+r,cy-r); x.lineTo(cx-r,cy+r); x.stroke(); }
+    }
+    for (var b=0; b<state.bars; b++){
+      var x0 = pad + (b%cols)*(barW+gap), y0 = pad + topH + Math.floor(b/cols)*(blockH+gap);
+      x.fillStyle = INK; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      if (state.bars > 1){ x.font = '22px ' + FONT; x.fillText('Bar ' + (b+1), x0, y0+20); }
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (var s=0; s<n; s++){
+        var cx = x0 + labelW + s*c + c/2, cy = y0 + headH + ctH/2;
+        if (s % g === 0){ x.font = 'bold 26px ' + FONT; x.fillText(String(s/g+1), cx, cy); }
+        else { x.font = '16px ' + FONT; x.fillText(g === 3 ? String(s%g+1) : SUB[s%g], cx, cy); }
+      }
+      rows.forEach(function(row, ri){
+        var ry = y0 + headH + ctH + ri*rowH, gx = x0 + labelW;
+        x.fillStyle = INK; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '22px ' + FONT;
+        x.fillText(row.name, x0, ry + c/2, labelW - 14);
+        for (var s=1; s<n; s++){
+          x.strokeStyle = (s%g === 0) ? INK : THIN; x.lineWidth = (s%g === 0) ? 4 : 2;
+          x.beginPath(); x.moveTo(gx+s*c, ry); x.lineTo(gx+s*c, ry+c); x.stroke();
+        }
+        x.strokeStyle = INK; x.lineWidth = 4; x.strokeRect(gx, ry, n*c, c);
+        for (var s=0; s<n; s++) mark(row.cells[b][s], gx + s*c + c/2, ry + c/2);
+      });
+    }
+    var ly = H - pad - legH + 10; x.strokeStyle = INK; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(pad, ly); x.lineTo(W-pad, ly); x.stroke();
+    var items = [['high',1],['low',2],['dry',3]], lx = pad;
+    items.forEach(function(it){
+      mark(it[1], lx + 14, ly + 30);
+      x.fillStyle = INK; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '22px ' + FONT;
+      x.fillText(it[0], lx + 36, ly + 30); lx += 130;
+    });
+    return cv;
+  }
+  function saveImage(){
+    say('Making image...');
+    var go = function(){
+      try { drawSheet().toBlob(function(blob){ if (blob){ download(blob, slug() + '.png'); say('Image saved. If nothing downloaded, press and hold the image to save it.'); } else say('Could not make the image.'); }, 'image/png'); }
+      catch(e){ say('Could not make the image.'); }
+    };
+    if (document.fonts && document.fonts.load) document.fonts.load('24px "Patrick Hand"').then(go, go); else go();
+  }
+
+  /* ---- buttons ---- */
+  $('title').value = state.title; $('tempo').value = state.tempo;
+  $('title').oninput = function(){ state.title = this.value; save(); };
+  $('tempo').oninput = function(){ var v = parseInt(this.value,10); if (v >= 30 && v <= 300){ state.tempo = v; save(); } };
+  function addRow(){
+    var v = $('newname').value.trim();
+    state.rows.push({ name: v || 'Instrument ' + (state.rows.length + 1), cells: blank() });
+    $('newname').value = ''; save(); render();
+  }
+  $('addbtn').onclick = addRow;
+  $('newname').onkeydown = function(e){ if (e.key === 'Enter') addRow(); };
+  $('clearbtn').onclick = function(){ state.rows.forEach(function(r){ r.cells = blank(); }); save(); render(); say('Steps cleared.'); };
+  $('imgbtn').onclick = saveImage;
+  $('savebtn').onclick = function(){ download(new Blob([JSON.stringify(pack(state))], {type:'application/json'}), slug() + '.json'); say('File saved.'); };
+  $('loadbtn').onclick = function(){ $('file').click(); };
+  $('file').onchange = function(){
+    var f = this.files && this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){ try { var st = unpack(JSON.parse(rd.result)); if (!st) throw 0; apply(st); save(); say('Loaded.'); } catch(e){ say('That file does not look like a tab file.'); } };
+    rd.readAsText(f); this.value = '';
+  };
+  $('linkbtn').onclick = function(){
+    var url = location.href.split('#')[0] + '#t=' + enc(JSON.stringify(pack(state)));
+    var box = $('linkbox'); box.value = url; box.style.display = 'block';
+    var done = function(){ say('Link copied.'); };
+    var fallback = function(){ box.focus(); box.select(); try { document.execCommand('copy') ? done() : say('Select the link below and copy it.'); } catch(e){ say('Select the link below and copy it.'); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
+  };
+  window.addEventListener('hashchange', function(){ var st = fromHash(); if (st) apply(st); });
+  render();
+})();
+</script>
+
+</body>
+</html>
