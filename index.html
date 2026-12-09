@@ -65,6 +65,13 @@
 #ptg .legend .cell{width:26px;height:26px;aspect-ratio:auto;border:0;cursor:default;display:inline-block;flex:none}
 #ptg .legend .cell:hover{background:transparent}
 #ptg .hint{margin:14px 2px 0;font-size:16px;opacity:.8}
+#ptg .cell.play{background:rgba(38,33,27,.2)}
+#ptg .mixer{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 14px}
+#ptg .mix{display:flex;align-items:center;gap:6px;border:3px solid var(--ink);border-radius:6px;background:var(--paper);padding:4px 6px 4px 10px}
+#ptg .mix .mn{min-width:3ch;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ptg .mix button{border:2px solid var(--ink);border-radius:5px;background:transparent;padding:2px 10px;min-height:36px;cursor:pointer;font-size:16px;margin:0}
+#ptg .mix button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+#ptg .mix .vb{min-width:7ch}
 @media (max-width:520px){
   #ptg{padding:4px}
   #ptg .sheet{padding:14px 12px 12px}
@@ -102,6 +109,12 @@
   </div>
   <input class="linkbox" id="linkbox" readonly aria-label="Link to this tune">
 
+  <div class="row">
+    <button type="button" class="btn solid" id="playbtn">Play</button>
+    <span class="status">Tap a sound to hear it and change it. M mutes a part, S plays it alone.</span>
+  </div>
+  <div class="mixer" id="mixer"></div>
+
   <div class="sheet">
     <div class="head">
       <input class="title" id="title" placeholder="Tune title" aria-label="Tune title" maxlength="60">
@@ -117,7 +130,7 @@
       <span><span class="cell c3"><i></i></span>dry</span>
     </div>
   </div>
-  <p class="hint">Tap a step to cycle: empty, high, low, dry. Save image makes a clean picture of the sheet to share.</p>
+  <p class="hint">Tap a step to cycle: empty, high, low, dry. Play loops the tune. Save image makes a clean picture of the sheet to share.</p>
 </div>
 
 <script>
@@ -125,6 +138,27 @@
   var root = document.getElementById('ptg');
   var MAXBARS = 4, KEY = 'perc-tab-grid-v1', SUB = ['', 'e', '&', 'a'];
   var FONT = '"Patrick Hand","Segoe Print","Comic Sans MS",sans-serif';
+  /* lo-fi voices: each is a tiny recipe. k = stroke: 1 high, 2 low, 3 dry */
+  var VOICES = [
+    { n:'Bass', f:function(k,t){ var p = {1:[120,55,.38,.9],2:[80,42,.5,.9],3:[95,60,.1,.7]}[k]; tone('sine',p[0],p[1],t,p[2],p[3]); } },
+    { n:'Hand drum', f:function(k,t){ var p = {1:[300,170,.16,.7],2:[190,110,.22,.8],3:[220,150,.05,.5]}[k]; tone('triangle',p[0],p[1],t,p[2],p[3]); if (k === 1) noise(t,.03,.25,2000); if (k === 3) noise(t,.04,.3,1500); } },
+    { n:'Bell', f:function(k,t){ bell(k,t,{1:1000,2:680,3:900}[k]); } },
+    { n:'Low bell', f:function(k,t){ bell(k,t,{1:520,2:340,3:450}[k]); } },
+    { n:'Shaker', f:function(k,t){ noise(t,{1:.07,2:.12,3:.035}[k],{1:.45,2:.3,3:.3}[k],5000); } },
+    { n:'Cuica', f:function(k,t){ var p = {1:[420,760,.16],2:[760,300,.2],3:[400,400,.06]}[k]; tone('triangle',p[0],p[1],t,p[2],.5); } },
+    { n:'Click', f:function(k,t){ tone('square',{1:1600,2:1100,3:800}[k],{1:1600,2:1100,3:800}[k],t,.03,.25); } }
+  ];
+  function guess(n){
+    n = (n || '').toLowerCase();
+    if (/bass bell|low bell/.test(n)) return 3;
+    if (/bell|agogo/.test(n)) return 2;
+    if (/shaker|ganza|egg|rattle/.test(n)) return 4;
+    if (/cu.ca/.test(n)) return 5;
+    if (/bass|contra|surdo/.test(n)) return 0;
+    if (/click|clave|wood|block/.test(n)) return 6;
+    return 1;
+  }
+  function ensureVoice(r){ if (typeof r.voice !== 'number' || r.voice < 0 || r.voice >= VOICES.length) r.voice = guess(r.name); }
   function blank(){ var a=[]; for(var b=0;b<MAXBARS;b++){ a.push(new Array(16).fill(0)); } return a; }
   var state = { title:'', tempo:100, sub:4, bars:1, rows:[ {name:'Bass', cells:blank()}, {name:'Hand drums', cells:blank()}, {name:'Shaker', cells:blank()} ] };
 
@@ -136,7 +170,7 @@
   function pack(st){
     return { t:st.title, b:st.tempo, s:st.sub, n:st.bars, r: st.rows.map(function(r){
       var d=''; for (var b=0;b<st.bars;b++) for (var s=0;s<st.sub*4;s++) d += r.cells[b][s];
-      return [r.name, d]; }) };
+      return [r.name, d, r.voice]; }) };
   }
   function unpack(o){
     if (!o || typeof o !== 'object' || (o.s !== 3 && o.s !== 4) || !(o.n >= 1 && o.n <= MAXBARS) || !Array.isArray(o.r) || o.r.length > 20) return null;
@@ -146,7 +180,9 @@
       var r = o.r[i]; if (!Array.isArray(r)) return null;
       var cells = blank(), d = String(r[1]||'');
       for (var b=0;b<o.n;b++) for (var s=0;s<per;s++){ var v = parseInt(d.charAt(b*per+s),10); cells[b][s] = (v>=0 && v<=3) ? v : 0; }
-      st.rows.push({ name:String(r[0]||'').slice(0,30), cells:cells });
+      var row = { name:String(r[0]||'').slice(0,30), cells:cells }, vi = parseInt(r[2],10);
+      if (vi >= 0 && vi < VOICES.length){ row.voice = vi; row.voiceSet = true; }
+      ensureVoice(row); st.rows.push(row);
     }
     return st;
   }
@@ -166,6 +202,7 @@
       if (saved && saved.rows && saved.rows.every(function(r){ return r.cells && r.cells.length === MAXBARS; })) { state = saved; if (!state.sub) state.sub = (state.beats === 3) ? 3 : 4; }
     } catch(e) {}
   }
+  state.rows.forEach(ensureVoice);
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
 
   function seg(el, values, current, onPick, labelFn){
@@ -213,7 +250,7 @@
     var nm = document.createElement('div'); nm.className = 'name';
     if (b === 0){
       var inp = document.createElement('input'); inp.value = row.name; inp.setAttribute('aria-label', 'Instrument name'); inp.maxLength = 30;
-      inp.oninput = function(){ row.name = inp.value; save();
+      inp.oninput = function(){ row.name = inp.value; if (!row.voiceSet) row.voice = guess(row.name); save(); renderMixer();
         root.querySelectorAll('[data-row="'+ri+'"]').forEach(function(t){ t.textContent = row.name; }); };
       var x = document.createElement('button'); x.type='button'; x.className='x'; x.textContent='\u00d7';
       x.setAttribute('aria-label', 'Remove ' + (row.name || 'instrument'));
@@ -230,6 +267,7 @@
   function cellEl(row, b, s){
     var c = document.createElement('button'); c.type = 'button';
     var names = ['empty','high','low','dry'];
+    c.setAttribute('data-b', b); c.setAttribute('data-s', s);
     function paint(){
       var v = row.cells[b][s];
       c.className = 'cell' + (s % state.sub === 0 ? ' b' : '') + (v ? ' c' + v : '');
@@ -239,7 +277,99 @@
     c.onclick = function(){ row.cells[b][s] = (row.cells[b][s] + 1) % 4; save(); paint(); };
     paint(); return c;
   }
-  function render(){ renderSetup(); renderBars(); }
+  function render(){ renderSetup(); renderBars(); renderMixer(); }
+
+  /* ---- sound: Web Audio, nothing downloaded ---- */
+  var ctx = null, outG = null, nb = null, timer = null, raf = null, playing = false, nextT = 0, pos = {b:0,s:0}, queue = [];
+  function ensureCtx(){
+    if (!ctx){
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      ctx = new AC(); outG = ctx.createGain(); outG.gain.value = 0.7;
+      var comp = ctx.createDynamicsCompressor(); outG.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return true;
+  }
+  function noiseBuf(){
+    if (!nb){ nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); var d = nb.getChannelData(0); for (var i=0;i<d.length;i++) d[i] = Math.random()*2-1; }
+    return nb;
+  }
+  function env(t, vol, dur){ var g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur); g.connect(outG); return g; }
+  function tone(type, f0, f1, t, dur, vol){
+    var o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur*0.6);
+    o.connect(env(t, vol, dur)); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(t, dur, vol, hp){
+    var src = ctx.createBufferSource(); src.buffer = noiseBuf();
+    var f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+    src.connect(f); f.connect(env(t, vol, dur)); src.start(t); src.stop(t + dur + 0.02);
+  }
+  function bell(k, t, base){
+    var dur = {1:.5,2:.7,3:.08}[k], ratios = [1, 2.76, 5.4];
+    ratios.forEach(function(r, i){ tone('sine', base*r, base*r, t, dur/(1+i*0.6), 0.25/(1+i*0.5)); });
+  }
+  function audible(row){
+    var anySolo = state.rows.some(function(r){ return r.solo; });
+    return anySolo ? !!row.solo : !row.mute;
+  }
+  function schedule(){
+    while (nextT < ctx.currentTime + 0.12){
+      var n = steps();
+      if (pos.s >= n || pos.b >= state.bars) pos = {b:0, s:0};
+      state.rows.forEach(function(row){
+        var v = row.cells[pos.b][pos.s];
+        if (v && audible(row)) VOICES[row.voice].f(v, nextT);
+      });
+      queue.push({t:nextT, b:pos.b, s:pos.s});
+      nextT += 60 / state.tempo / state.sub;
+      pos.s++; if (pos.s >= n){ pos.s = 0; pos.b = (pos.b + 1) % state.bars; }
+    }
+  }
+  function mark(b, s){
+    root.querySelectorAll('.cell.play').forEach(function(e){ e.classList.remove('play'); });
+    if (b < 0) return;
+    root.querySelectorAll('.cell[data-b="'+b+'"][data-s="'+s+'"]').forEach(function(e){ e.classList.add('play'); });
+  }
+  function draw(){
+    if (!playing) return;
+    var cur = null;
+    while (queue.length && queue[0].t <= ctx.currentTime) cur = queue.shift();
+    if (cur) mark(cur.b, cur.s);
+    raf = requestAnimationFrame(draw);
+  }
+  function start(){
+    if (!ensureCtx()){ say('Sound is not available in this browser.'); return; }
+    playing = true; pos = {b:0, s:0}; queue = []; nextT = ctx.currentTime + 0.08;
+    timer = setInterval(schedule, 25); raf = requestAnimationFrame(draw);
+    $('playbtn').textContent = 'Stop';
+  }
+  function stop(){
+    clearInterval(timer); cancelAnimationFrame(raf); playing = false; queue = []; mark(-1, -1);
+    $('playbtn').textContent = 'Play';
+  }
+  function renderMixer(){
+    var m = $('mixer'); m.innerHTML = '';
+    state.rows.forEach(function(row){
+      var d = document.createElement('div'); d.className = 'mix';
+      var nm = document.createElement('span'); nm.className = 'mn'; nm.textContent = row.name || 'Instrument'; d.appendChild(nm);
+      var vb = document.createElement('button'); vb.type = 'button'; vb.className = 'vb'; vb.textContent = VOICES[row.voice].n;
+      vb.setAttribute('aria-label', 'Sound for ' + (row.name || 'instrument') + ': ' + VOICES[row.voice].n + '. Tap to change.');
+      vb.onclick = function(){
+        row.voice = (row.voice + 1) % VOICES.length; row.voiceSet = true; save();
+        vb.textContent = VOICES[row.voice].n;
+        if (ensureCtx()) VOICES[row.voice].f(1, ctx.currentTime + 0.01);
+      };
+      function flag(label, key, other){
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(!!row[key]));
+        b.setAttribute('aria-label', (key === 'mute' ? 'Mute ' : 'Solo ') + (row.name || 'instrument'));
+        b.onclick = function(){ row[key] = !row[key]; b.setAttribute('aria-pressed', String(!!row[key])); };
+        return b;
+      }
+      d.appendChild(vb); d.appendChild(flag('M', 'mute')); d.appendChild(flag('S', 'solo'));
+      m.appendChild(d);
+    });
+  }
   function apply(st){ state = st; $('title').value = state.title; $('tempo').value = state.tempo; render(); }
 
   /* ---- downloads ---- */
@@ -324,7 +454,7 @@
   $('tempo').oninput = function(){ var v = parseInt(this.value,10); if (v >= 30 && v <= 300){ state.tempo = v; save(); } };
   function addRow(){
     var v = $('newname').value.trim();
-    state.rows.push({ name: v || 'Instrument ' + (state.rows.length + 1), cells: blank() });
+    var nr = { name: v || 'Instrument ' + (state.rows.length + 1), cells: blank() }; ensureVoice(nr); state.rows.push(nr);
     $('newname').value = ''; save(); render();
   }
   $('addbtn').onclick = addRow;
@@ -346,6 +476,7 @@
     var fallback = function(){ box.focus(); box.select(); try { document.execCommand('copy') ? done() : say('Select the link below and copy it.'); } catch(e){ say('Select the link below and copy it.'); } };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback); else fallback();
   };
+  $('playbtn').onclick = function(){ if (playing) stop(); else start(); };
   window.addEventListener('hashchange', function(){ var st = fromHash(); if (st) apply(st); });
   render();
 })();
